@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 const port=32171,base='http://127.0.0.1:'+port;
-const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-p',String(port),'-H','127.0.0.1'],{stdio:'ignore'});
+const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-p',String(port),'-H','127.0.0.1'],{stdio:'ignore',env:{...process.env,NEXT_PUBLIC_SUPABASE_URL:'',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:''}});
 try{
  let ready=false;for(let i=0;i<60;i++){try{if((await fetch(base+'/api/health')).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,250))}
  assert.ok(ready,'server started');
+ const health=await (await fetch(base+'/api/health')).json();assert.equal(health.supabaseConfiguration,'absent');assert.equal(health.mode,'preview');
+ for(const path of ['/assessment','/programs','/dashboard','/start/direction','/start/opportunity','/start/value','/program/7','/program/30','/program/90']){const res=await fetch(base+path);assert.equal(res.status,200,path);assert.match(await res.text(),/IDEA/)}
+ assert.equal((await fetch(base+'/program/777')).status,404);
  const index=await fetch(base);assert.equal(index.status,200);assert.match(await index.text(),/IDEA/);
  assert.equal((await fetch(base+'/design-preview.html')).status,200);
  const post=async(p,body)=>{const r=await fetch(base+'/api/'+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});return [r.status,await r.json()]};
