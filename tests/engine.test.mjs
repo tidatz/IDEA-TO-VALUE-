@@ -1,0 +1,13 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {score,orderQuote,canEnroll,validateEvidence,reviewStatus,coachReply,dimensions,prices} from '../lib/engine.mjs';
+import {curriculum} from '../lib/curriculum.mjs';
+test('12 unique versioned dimensions',()=>{assert.equal(dimensions.length,12);assert.equal(new Set(dimensions.map(x=>x[0])).size,12)});
+test('scores use transparent self report mapping',()=>{const r=score([1,2,3,4,1,2,3,4,1,2,3,4]);assert.equal(r.scores.length,12);assert.deepEqual(r.scores.slice(0,4).map(x=>x.percent),[0,33,67,100]);assert.equal(r.kind,'self-report-pilot');assert.equal(r.priority.length,3)});
+for(const x of [null,[],Array(12).fill(0),Array(12).fill(5),Array(12).fill('2'),Array(12).fill(2.5),Array(13).fill(2)])test('reject malformed answer '+JSON.stringify(x),()=>assert.throws(()=>score(x)));
+for(const [p,price] of Object.entries(prices))test('server pricing '+p,()=>{assert.equal(orderQuote(p).amount,price);assert.equal(orderQuote(p).charge,false)});
+test('reject unlisted product and prototype pollution keys',()=>{for(const p of ['unknown','__proto__','constructor'])assert.throws(()=>orderQuote(p))});
+test('entitlement required for paid enrollment',()=>{assert.equal(canEnroll('7'),true);assert.equal(canEnroll('30'),false);assert.equal(canEnroll('90',['90']),true);assert.equal(canEnroll('unknown',['unknown']),false)});
+test('evidence bounds',()=>{assert.equal(validateEvidence('  valid evidence  '),'valid evidence');assert.throws(()=>validateEvidence('short'));assert.throws(()=>validateEvidence('a'.repeat(4001)))});
+test('competency requires approved review across days',()=>{assert.equal(reviewStatus({1:'approved',2:'approved'},2),true);assert.equal(reviewStatus({1:'approved',2:'revise'},2),false);assert.equal(reviewStatus({},7),false)});
+test('curated coach safeguards',()=>{assert.equal(coachReply('nataka pesa za haraka').mode,'curated');assert.equal(coachReply('kujiua').mode,'safety');assert.throws(()=>coachReply(''));assert.throws(()=>coachReply('x'.repeat(1001)))});
+for(const n of ['7','30','90'])test('curriculum coverage '+n,()=>{assert.equal(curriculum[n].length,+n);assert.deepEqual(curriculum[n].map(x=>x.day),Array.from({length:+n},(_,i)=>i+1));assert.ok(curriculum[n].every(x=>x.objective&&x.lesson&&x.action&&x.evidence&&x.rubric.length))});
